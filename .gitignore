@@ -1,0 +1,44 @@
+# Python byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables and secrets (NEVER commit real secrets)
+.env
+*.local.env
+
+# Firebase service account credentials (NEVER commit to GitHub)
+firebase/*serviceAccount*.json
+firebase/*firebase-adminsdk*.json
+*firebase-adminsdk*.json
+serviceAccountKey.json
+
+# ESP32 Wi-Fi / API secrets header (if separated from template)
+integration/**/secrets.h
+
+# Local fallback database & logs
+local_db.json
+*.log
+logs/
+
+# Generated synthetic datasets & large trained binary models (keep folder structure via .gitkeep)
+dataset/synthetic/*.csv
+dataset/experimental/*.csv
+!dataset/experimental/experimental_template.csv
+models/*.joblib
+models/*.png
+models/*.json
+!models/.gitkeep
+
+# IDE / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

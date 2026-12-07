@@ -1,0 +1,23 @@
+{
+  "is_simulated": true,
+  "data_source": "SIMULATED_DATA_NOT_REAL",
+  "warning": "Synthetic dataset generated for software testing and demonstration ONLY. Do NOT represent as real experimental sensor data or hardware validation.",
+  "generated_at_utc": "2026-12-07T10:28:51.714072+00:00",
+  "csv_path": "D:\\ACADS\\SEM-3 EDI\\multisensor-drainage-flood-prediction\\dataset\\synthetic\\synthetic_drainage_data.csv",
+  "num_rows": 4320,
+  "num_experiments": 24,
+  "blockage_levels_configured": [
+    0,
+    25,
+    50,
+    75,
+    100
+  ],
+  "critical_water_level_cm": 80.0,
+  "flood_horizon_minutes": 15,
+  "class_counts": {
+    "BLOCKAGE_INDUCED": 2088,
+    "NORMAL": 1152,
+    "RAINFALL_INDUCED": 1080
+  }
+}
