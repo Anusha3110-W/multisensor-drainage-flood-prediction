@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Drainage Failure Diagnosis &amp; Early Flood Prediction</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <!-- Prominent Operating Mode Banner -->
+  <div id="modeBanner" class="mode-banner mode-demo">
+    <div class="mode-banner-inner">
+      <span id="modeBadge" class="mode-pill">DEMO MODE</span>
+      <span id="modeText">Loading system mode... Never confuse simulated test data with real hardware telemetry.</span>
+    </div>
+    <div class="header-meta">
+      <span id="connStatus" class="status-chip status-neutral">Connecting...</span>
+      <span id="dbStatus" class="status-chip status-neutral">DB: --</span>
+      <span id="modelStatus" class="status-chip status-neutral">Models: --</span>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div>
+        <h1>Multisensor Drainage Failure Diagnosis &amp; Early Flood Prediction</h1>
+        <p class="subtitle">
+          Distinguishing rainfall-induced accumulation from blockage-induced drainage failure using classical ML
+        </p>
+      </div>
+      <div class="refresh-controls">
+        <span id="lastUpdatedText" class="last-updated">Last update: --</span>
+        <button id="togglePollingBtn" class="btn btn-secondary" type="button">Pause Auto-Refresh</button>
+        <button id="refreshNowBtn" class="btn btn-primary" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <!-- Missing Model Warning Banner (Hidden when models are loaded) -->
+    <section id="modelMissingWarning" class="alert-banner alert-critical hidden">
+      <strong>ML Models Not Loaded:</strong>
+      <span id="modelMissingMessage">Run training before making predictions.</span>
+    </section>
+
+    <!-- Overall Alert Hero Card -->
+    <section id="alertHero" class="alert-hero state-normal">
+      <div class="alert-hero-left">
+        <span id="alertLevelBadge" class="severity-badge badge-normal">NORMAL</span>
+        <div>
+          <h2 id="alertTitle">Awaiting Telemetry</h2>
+          <p id="alertAction" class="alert-action">Send sensor readings or trigger a simulation to start monitoring.</p>
+          <ul id="alertReasons" class="alert-reasons"></ul>
+        </div>
+      </div>
+      <div class="alert-hero-right">
+        <div class="meta-label">Data Origin</div>
+        <div id="dataOriginValue" class="meta-value">--</div>
+        <div class="meta-label">Model Provenance</div>
+        <div id="provenanceValue" class="meta-value">--</div>
+      </div>
+    </section>
+
+    <!-- Live Sensor Readings (4 Cards) -->
+    <section class="section-block">
+      <h3 class="section-title">Live Multisensor Telemetry</h3>
+      <div class="grid-4">
+        <div class="kpi-card">
+          <div class="kpi-label">Rainfall Intensity</div>
+          <div class="kpi-value"><span id="valRainfall">--</span> <span class="unit">mm/hr</span></div>
+          <div class="kpi-foot" id="footStream">Stream: --</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Upstream Water Level</div>
+          <div class="kpi-value"><span id="valUpstream">--</span> <span class="unit">cm</span></div>
+          <div class="kpi-foot" id="footCritical">Critical limit: -- cm</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Downstream Water Level</div>
+          <div class="kpi-value"><span id="valDownstream">--</span> <span class="unit">cm</span></div>
+          <div class="kpi-foot" id="footHeadDiff">Hydraulic diff (&Delta;H): -- cm</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Drainage Flow Rate</div>
+          <div class="kpi-value"><span id="valFlow">--</span> <span class="unit">L/min</span></div>
+          <div class="kpi-foot" id="footRiseRate">Upstream rise rate: -- cm/min</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Machine Learning Predictions (5 Cards) -->
+    <section class="section-block">
+      <h3 class="section-title">ML Diagnosis &amp; Early Flood Forecast</h3>
+      <div class="grid-5">
+        <div class="kpi-card ml-card">
+          <div class="kpi-label">Drainage Condition</div>
+          <div id="valCondition" class="kpi-value-sm">--</div>
+          <div id="footConditionConf" class="kpi-foot">Confidence: --</div>
+        </div>
+        <div class="kpi-card ml-card">
+          <div class="kpi-label">Estimated Blockage</div>
+          <div class="kpi-value"><span id="valBlockage">--</span> <span class="unit">%</span></div>
+          <div class="progress-track">
+            <div id="barBlockage" class="progress-fill fill-blockage" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="kpi-card ml-card">
+          <div class="kpi-label">Flood Probability</div>
+          <div class="kpi-value"><span id="valFloodProb">--</span> <span class="unit">%</span></div>
+          <div class="progress-track">
+            <div id="barFlood" class="progress-fill fill-flood" style="width: 0%"></div>
+          </div>
+          <div id="footFloodHorizon" class="kpi-foot">Horizon: -- min</div>
+        </div>
+        <div class="kpi-card ml-card">
+          <div class="kpi-label">Flood Risk &amp; Anomaly</div>
+          <div id="valFloodRisk" class="kpi-value-sm">--</div>
+          <div id="footAnomaly" class="kpi-foot">Anomaly: --</div>
+        </div>
+        <div class="kpi-card ml-card">
+          <div class="kpi-label">Est. Time to Critical</div>
+          <div id="valTtc" class="kpi-value-sm">--</div>
+          <div id="footTtcStatus" class="kpi-foot">Status: --</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Simulation / Test Controls -->
+    <section class="panel simulation-panel">
+      <div class="panel-header">
+        <div>
+          <h3>Demonstration Simulator Controls</h3>
+          <p class="panel-sub">Sends simulated readings to <code>POST /api/simulate</code> (runs full ML pipeline; tagged <strong>SIMULATED</strong>).</p>
+        </div>
+        <div class="sim-buttons">
+          <button class="btn btn-normal sim-preset-btn" data-scenario="NORMAL" type="button">Simulate Normal</button>
+          <button class="btn btn-warning sim-preset-btn" data-scenario="RAINFALL_INDUCED" type="button">Simulate Heavy Rain</button>
+          <button class="btn btn-warning sim-preset-btn" data-scenario="BLOCKAGE_INDUCED" data-blockage="75" type="button">Simulate 75% Blockage</button>
+          <button class="btn btn-critical sim-preset-btn" data-scenario="BLOCKAGE_INDUCED" data-blockage="100" type="button">Simulate 100% Blockage</button>
+        </div>
+      </div>
+      <form id="customSimForm" class="custom-sim-form">
+        <label>Rainfall (mm/hr)<input id="simRain" type="number" step="0.1" min="0" max="300" value="45" required /></label>
+        <label>Upstream Level (cm)<input id="simUpstream" type="number" step="0.1" min="0" max="300" value="72" required /></label>
+        <label>Downstream Level (cm)<input id="simDownstream" type="number" step="0.1" min="0" max="300" value="11" required /></label>
+        <label>Flow Rate (L/min)<input id="simFlow" type="number" step="0.1" min="0" max="500" value="14" required /></label>
+        <button class="btn btn-primary" type="submit">Send Custom Reading</button>
+      </form>
+    </section>
+
+    <!-- Charts Grid -->
+    <section class="grid-charts">
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Water Levels vs. Critical Threshold</h3>
+          <span class="panel-sub">Upstream vs. Downstream (cm)</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="waterLevelChart"></canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Rainfall Intensity &amp; Flow Rate</h3>
+          <span class="panel-sub">Hydraulic response over time</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="rainfallFlowChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel section-block">
+      <div class="panel-header">
+        <h3>ML Risk Trend: Blockage Severity &amp; Flood Probability</h3>
+        <span class="panel-sub">Model predictions over recent observations (%)</span>
+      </div>
+      <div class="chart-wrap chart-wrap-short">
+        <canvas id="predictionChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Alerts Feed & Prediction History Table -->
+    <section class="grid-bottom">
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Alert Notifications</h3>
+          <span class="panel-sub">Recent WARNING &amp; CRITICAL events</span>
+        </div>
+        <ul id="alertFeed" class="alert-feed">
+          <li class="empty-msg">No warnings or critical alerts recorded yet.</li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Prediction History</h3>
+          <span class="panel-sub">Latest telemetry &amp; model outputs</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Origin</th>
+                <th>Rain</th>
+                <th>Up / Down</th>
+                <th>Flow</th>
+                <th>Condition</th>
+                <th>Blockage</th>
+                <th>Flood Prob</th>
+                <th>TTC</th>
+                <th>Alert</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <tr><td colspan="10" class="empty-msg">No records yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

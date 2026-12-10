@@ -1,0 +1,89 @@
+{
+  "drainage_monitoring": {
+    "latest": {
+      "status": "ok",
+      "system_mode": "DEMONSTRATION",
+      "data_origin": "SIMULATED",
+      "is_simulated": true,
+      "sensor_reading": {
+        "timestamp": "2026-01-01T10:00:00+00:00",
+        "experiment_id": "SIM_STREAM",
+        "device_id": "SIMULATOR_API",
+        "rainfall_intensity": 42.0,
+        "upstream_water_level": 77.0,
+        "downstream_water_level": 8.0,
+        "flow_rate": 23.75
+      },
+      "prediction": {
+        "timestamp": "2026-01-01T10:00:00+00:00",
+        "experiment_id": "SIM_STREAM",
+        "drainage_condition": "BLOCKAGE_INDUCED",
+        "condition_confidence": 0.94,
+        "blockage_percentage": 75.0,
+        "flood_probability": 0.82,
+        "flood_risk_level": "HIGH",
+        "anomaly_status": "ANOMALY",
+        "time_to_critical_minutes": 3.5,
+        "time_to_critical_status": "RISING_TOWARD_CRITICAL",
+        "provenance_label": "DEMONSTRATION_ONLY"
+      },
+      "alert": {
+        "timestamp": "2026-01-01T10:00:00+00:00",
+        "experiment_id": "SIM_STREAM",
+        "alert_level": "CRITICAL",
+        "title": "CRITICAL FLOOD / DRAINAGE FAILURE ALERT",
+        "reasons": [
+          "Severe blockage-induced drainage failure detected (75.0% estimated blockage)."
+        ],
+        "recommended_action": "Immediate inspection and drainage clearance / flood response required."
+      }
+    },
+    "readings": {
+      "-PushIdExample1": {
+        "timestamp": "2026-01-01T10:00:00+00:00",
+        "experiment_id": "SIM_STREAM",
+        "device_id": "ESP32_NODE_01",
+        "rainfall_intensity": 42.0,
+        "upstream_water_level": 77.0,
+        "downstream_water_level": 8.0,
+        "flow_rate": 23.75,
+        "system_mode": "DEMONSTRATION",
+        "data_origin": "SIMULATED",
+        "is_simulated": true
+      }
+    },
+    "predictions": {
+      "-PushIdExample1": {
+        "timestamp": "2026-01-01T10:00:00+00:00",
+        "experiment_id": "SIM_STREAM",
+        "drainage_condition": "BLOCKAGE_INDUCED",
+        "condition_confidence": 0.94,
+        "blockage_percentage": 75.0,
+        "flood_probability": 0.82,
+        "flood_risk_level": "HIGH",
+        "anomaly_status": "ANOMALY",
+        "time_to_critical_minutes": 3.5,
+        "time_to_critical_status": "RISING_TOWARD_CRITICAL",
+        "provenance_label": "DEMONSTRATION_ONLY",
+        "is_simulated": true
+      }
+    },
+    "alerts": {
+      "-PushIdExample1": {
+        "timestamp": "2026-01-01T10:00:00+00:00",
+        "experiment_id": "SIM_STREAM",
+        "alert_level": "CRITICAL",
+        "title": "CRITICAL FLOOD / DRAINAGE FAILURE ALERT",
+        "reasons": [
+          "Severe blockage-induced drainage failure detected (75.0% estimated blockage)."
+        ],
+        "recommended_action": "Immediate inspection and drainage clearance / flood response required."
+      }
+    },
+    "history_records": {
+      "-PushIdExample1": {
+        "note": "Full combined sensor_reading + prediction + alert snapshot for fast history queries."
+      }
+    }
+  }
+}
