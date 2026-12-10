@@ -110,7 +110,7 @@ def test_real_time_predictor_and_alerts_end_to_end(tmp_path: Path) -> None:
 
     # Cold-start first reading followed by sequential readings
     t0 = datetime(2026, 2, 1, 9, 0, 0, tzinfo=timezone.utc)
-    pred1 = predictor.predict(5.0, 18.0, 15.0, 48.0, timestamp=t0, experiment_id="STREAM_1")
+    pred1 = predictor.predict(5.0, 8.0, 6.5, 8.5, timestamp=t0, experiment_id="STREAM_1")
     assert pred1["drainage_condition"] in DRAINAGE_CLASSES
     assert 0.0 <= pred1["blockage_percentage"] <= 100.0
     assert 0.0 <= pred1["flood_probability"] <= 1.0
@@ -136,7 +136,7 @@ def test_real_time_predictor_and_alerts_end_to_end(tmp_path: Path) -> None:
     assert crit_alert["alert_level"] == "CRITICAL"
 
     normal_alert = evaluate_alert(
-        {"upstream_water_level": 18.0},
+        {"upstream_water_level": 8.0},
         {
             "timestamp": t0.isoformat(),
             "experiment_id": "STREAM_1",

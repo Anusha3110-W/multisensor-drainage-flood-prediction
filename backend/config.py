@@ -126,8 +126,8 @@ def load_settings(env_file: Path | None = None) -> Settings:
             f"got '{data_source_mode}'."
         )
 
-    critical_level = float(os.getenv("CRITICAL_WATER_LEVEL_CM", "80.0"))
-    warning_level = float(os.getenv("WARNING_WATER_LEVEL_CM", "60.0"))
+    critical_level = float(os.getenv("CRITICAL_WATER_LEVEL_CM", "20.0"))
+    warning_level = float(os.getenv("WARNING_WATER_LEVEL_CM", "15.0"))
     if warning_level >= critical_level:
         raise ValueError(
             f"WARNING_WATER_LEVEL_CM ({warning_level}) must be strictly less than "

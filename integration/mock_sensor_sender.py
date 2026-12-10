@@ -37,8 +37,8 @@ def generate_mock_stream_payloads(
     now_start = datetime.now(timezone.utc)
     payloads: List[Dict[str, Any]] = []
 
-    upstream = 18.0
-    downstream = 14.0
+    upstream = 4.5
+    downstream = 3.5
 
     for idx in range(steps):
         if scenario == "FULL_DEMO":
@@ -59,24 +59,24 @@ def generate_mock_stream_payloads(
 
         if step_mode == "NORMAL":
             rain = 5.0 if idx % 2 == 0 else 0.0
-            target_up = 20.0 + 2.2 * rain
-            target_down = target_up - 4.0
+            target_up = 4.0 + 0.8 * rain
+            target_down = target_up - 1.2
             upstream += (target_up - upstream) * 0.35
             downstream += (target_down - downstream) * 0.35
-            flow = float(np.clip(35.0 + 1.8 * upstream + 5.0 * rain + rng.normal(0.0, 2.0), 0.0, 490.0))
+            flow = float(np.clip(2.0 + 0.55 * upstream + 0.5 * rain + rng.normal(0.0, 0.25), 0.0, 50.0))
         elif step_mode == "RAINFALL_INDUCED":
             rain = 10.0
-            upstream = float(np.clip(upstream + 4.8, 10.0, 88.0))
-            downstream = float(np.clip(upstream - 10.0 + rng.normal(0.0, 0.8), 5.0, 78.0))
-            flow = float(np.clip(145.0 + 1.6 * upstream + rng.normal(0.0, 4.0), 0.0, 490.0))
+            upstream = float(np.clip(upstream + 1.6, 4.0, 21.5))
+            downstream = float(np.clip(upstream - 2.6 + rng.normal(0.0, 0.2), 2.0, 19.0))
+            flow = float(np.clip(8.5 + 0.55 * upstream + rng.normal(0.0, 0.4), 0.0, 50.0))
         elif step_mode == "BLOCKAGE_INDUCED":
             rain = 10.0 if step_blockage >= 75.0 else 5.0
             capacity = max(0.03, 1.0 - (step_blockage / 100.0))
-            upstream = float(np.clip(upstream + (5.5 * (1.0 - capacity * 0.5)), 15.0, 115.0))
-            downstream = float(np.clip(downstream + (12.0 * capacity - downstream) * 0.35, 4.0, 40.0))
-            flow = float(np.clip((85.0 * capacity) + rng.normal(0.0, 1.2), 0.0, 490.0))
+            upstream = float(np.clip(upstream + (1.8 * (1.0 - capacity * 0.5)), 5.0, 24.5))
+            downstream = float(np.clip(downstream + (5.5 * capacity - downstream) * 0.35, 1.0, 12.0))
+            flow = float(np.clip((10.5 * capacity) + rng.normal(0.0, 0.2), 0.0, 50.0))
             if step_blockage >= 95.0:
-                flow = float(np.clip(rng.uniform(0.0, 3.5), 0.0, 490.0))
+                flow = float(np.clip(rng.uniform(0.0, 0.4), 0.0, 50.0))
         else:
             raise ValueError(
                 f"Unsupported scenario '{scenario}'. Use NORMAL, RAINFALL_INDUCED, "

@@ -37,13 +37,13 @@ def _simulate_single_run(
     start_time: datetime,
     rng: np.random.Generator,
 ) -> List[Dict[str, object]]:
-    """Simulate one continuous drainage experiment run using a hydraulic mass-balance model."""
+    """Simulate one continuous drainage experiment run calibrated to a 25 cm testbed jug."""
     dt_min = interval_seconds / 60.0
     rows: List[Dict[str, object]] = []
 
-    # Initial states (cm)
-    upstream = float(rng.uniform(12.0, 20.0))
-    downstream = float(max(6.0, upstream - rng.uniform(2.0, 5.0)))
+    # Initial water depths inside 25 cm testbed jugs (cm)
+    upstream = float(rng.uniform(3.0, 5.5))
+    downstream = float(max(1.5, upstream - rng.uniform(0.5, 1.5)))
     capacity_factor = max(0.02, 1.0 - (blockage_pct / 100.0))
 
     # Scenario-specific pump-controlled rainfall profile (0.0, 5.0, or 10.0 mm/hr)
@@ -84,29 +84,29 @@ def _simulate_single_run(
             effective_capacity = 1.0
             effective_blockage = 0.0
 
-        # Inflow to upstream chamber driven by pump level (0.0 / 5.0 / 10.0 mm/hr)
-        inflow_lpm = (20.0 + 21.0 * rain_true) * run_inflow_gain
+        # Small-pump inflow (L/min) scaled to 0.0 / 5.0 / 10.0 mm/hr pump levels
+        inflow_lpm = (1.5 + 1.45 * rain_true) * run_inflow_gain
         head_diff = max(0.0, upstream - downstream)
 
-        # Drainage flow passing from upstream to downstream
-        potential_flow = 14.0 + 2.1 * upstream + 1.4 * head_diff + 6.5 * rain_true
+        # Drainage flow passing from upstream jug to downstream jug (L/min)
+        potential_flow = 1.0 + 0.65 * upstream + 0.55 * head_diff + 0.55 * rain_true
         actual_flow = potential_flow * effective_capacity
         if blockage_pct >= 99.0 and scenario == "BLOCKAGE_INDUCED" and effective_blockage >= 95.0:
-            actual_flow = float(rng.uniform(0.0, 4.5))
+            actual_flow = float(rng.uniform(0.0, 0.5))
 
-        # Update upstream & downstream water levels via simplified mass balance
-        net_upstream_change = (inflow_lpm - actual_flow) * 0.050 * dt_min
-        downstream_outflow = 14.0 + 2.3 * downstream
-        net_downstream_change = (actual_flow - downstream_outflow) * 0.028 * dt_min
+        # Update upstream & downstream levels within 25.0 cm jug height
+        net_upstream_change = (inflow_lpm - actual_flow) * 0.22 * dt_min
+        downstream_outflow = 1.0 + 0.85 * downstream
+        net_downstream_change = (actual_flow - downstream_outflow) * 0.16 * dt_min
 
-        upstream = float(np.clip(upstream + net_upstream_change, 4.0, 145.0))
-        downstream = float(np.clip(downstream + net_downstream_change, 3.0, 110.0))
+        upstream = float(np.clip(upstream + net_upstream_change, 1.5, 25.0))
+        downstream = float(np.clip(downstream + net_downstream_change, 1.0, 24.0))
 
-        # Pump-controlled rainfall stays exact (0.0, 5.0, or 10.0); water/flow sensors include noise
+        # Pump-controlled rainfall stays exact (0.0, 5.0, or 10.0); sensors include realistic noise
         rain_obs = round(float(rain_true), 2)
-        up_obs = round(float(np.clip(upstream + rng.normal(0.0, 0.4), 0.0, 290.0)), 2)
-        down_obs = round(float(np.clip(downstream + rng.normal(0.0, 0.4), 0.0, 290.0)), 2)
-        flow_obs = round(float(np.clip(actual_flow + rng.normal(0.0, 1.8), 0.0, 490.0)), 2)
+        up_obs = round(float(np.clip(upstream + rng.normal(0.0, 0.15), 0.0, 25.0)), 2)
+        down_obs = round(float(np.clip(downstream + rng.normal(0.0, 0.15), 0.0, 25.0)), 2)
+        flow_obs = round(float(np.clip(actual_flow + rng.normal(0.0, 0.35), 0.0, 50.0)), 2)
 
         row_condition = scenario
         if scenario == "BLOCKAGE_INDUCED" and effective_blockage < 10.0:

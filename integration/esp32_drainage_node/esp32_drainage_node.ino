@@ -4,221 +4,229 @@
  * ESP32 Firmware Template (Arduino-Compatible)
  * ============================================================================
  *
- * PURPOSE:
- *   1. Connects ESP32 to Wi-Fi with automatic reconnection.
- *   2. Reads 4 drainage sensors (rainfall, upstream level, downstream level, flow rate).
- *   3. Converts raw readings into calibrated engineering units.
- *   4. Builds a JSON payload matching FastAPI `POST /api/sensor-data`.
- *   5. Sends telemetry over HTTP POST at a configurable interval.
- *
- * IMPORTANT HARDWARE NOTICE:
- *   Actual sensor models, GPIO wiring pins, and calibration formulas have NOT
- *   been finalized yet. All pins and calibration functions below are marked
- *   [PLACEHOLDER] — replace them ONLY after finalizing and bench-testing your
- *   physical hardware.
+ * HARDWARE CONFIGURATION:
+ *   - Upstream Ultrasonic   : TRIG1 = 19, ECHO1 = 21 (25.0 cm jug height)
+ *   - Downstream Ultrasonic : TRIG2 = 5,  ECHO2 = 18 (25.0 cm jug height)
+ *   - Flow Rate Sensor      : FLOW_PIN = 27 (450.0 pulses/litre)
+ *   - Pump Toggle Buttons   : BUTTON1 = 32, BUTTON2 = 33
+ *     (0 pumps = 0.0 mm/hr, 1 pump = 5.0 mm/hr, 2 pumps = 10.0 mm/hr)
  *
  * SECURITY NOTICE:
- *   NEVER store Firebase credentials or service-account keys in ESP32 firmware.
- *   The ESP32 communicates ONLY with your Python FastAPI backend.
+ *   Replace [PLACEHOLDER] Wi-Fi credentials and server IP locally before
+ *   flashing. NEVER commit real Wi-Fi passwords or Firebase keys to GitHub.
  */
 
 #include <WiFi.h>
 #include <HTTPClient.h>
 
 // ----------------------------------------------------------------------------
-// 1. NETWORK & BACKEND CONFIGURATION ([PLACEHOLDER] VALUES)
+// 1. NETWORK & BACKEND CONFIGURATION ([PLACEHOLDER] CREDENTIALS)
 // ----------------------------------------------------------------------------
-// [PLACEHOLDER] Replace with your Wi-Fi credentials before flashing (do NOT commit real secrets to public GitHub)
-const char* WIFI_SSID = "YOUR_WIFI_SSID_PLACEHOLDER";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD_PLACEHOLDER";
-
-// [PLACEHOLDER] Replace <SERVER_IP> with the LAN IP of the PC running FastAPI (e.g., 192.168.1.50)
-const char* API_ENDPOINT = "http://<SERVER_IP>:8000/api/sensor-data";
+const char* WIFI_SSID = "YOUR_WIFI_SSID_PLACEHOLDER";         // [PLACEHOLDER]
+const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD_PLACEHOLDER"; // [PLACEHOLDER]
+const char* SERVER_URL = "http://<SERVER_IP>:8000/api/sensor-data"; // [PLACEHOLDER]
 
 // Device and experiment identifiers
-const char* DEVICE_ID = "ESP32_DRAINAGE_NODE_01";
+const char* DEVICE_ID = "ESP32_NODE_01";
 const char* EXPERIMENT_ID = "HARDWARE_RUN_01";
 
-// Configurable transmission interval (milliseconds) — default 10 seconds
+// ----------------------------------------------------------------------------
+// 2. FINALIZED TESTBED PIN DEFINITIONS & CALIBRATION CONSTANTS
+// ----------------------------------------------------------------------------
+#define TRIG1 19
+#define ECHO1 21
+
+#define TRIG2 5
+#define ECHO2 18
+
+#define FLOW_PIN 27
+#define BUTTON1 32
+#define BUTTON2 33
+
+const float JUG1_HEIGHT_CM = 25.0;
+const float JUG2_HEIGHT_CM = 25.0;
+const float PULSES_PER_LITRE = 450.0;
+
+const unsigned long DEBOUNCE_MS = 50;
 const unsigned long TRANSMISSION_INTERVAL_MS = 10000;
-const unsigned long WIFI_RETRY_DELAY_MS = 3000;
 const int HTTP_TIMEOUT_MS = 5000;
 
 // ----------------------------------------------------------------------------
-// 2. SENSOR PIN DEFINITIONS ([PLACEHOLDER] — NOT FINALIZED)
+// 3. STATE VARIABLES
 // ----------------------------------------------------------------------------
-// [PLACEHOLDER] Assign actual ESP32 GPIO pins once sensor models and wiring are finalized
-const int PIN_PUMP_1_BUTTON = -1;            // [PLACEHOLDER] Digital input pin reading Pump 1 active state
-const int PIN_PUMP_2_BUTTON = -1;            // [PLACEHOLDER] Digital input pin reading Pump 2 active state
-const int PIN_UPSTREAM_LEVEL_SENSOR = -1;    // [PLACEHOLDER] e.g., ultrasonic TRIG/ECHO or pressure ADC GPIO
-const int PIN_DOWNSTREAM_LEVEL_SENSOR = -1;  // [PLACEHOLDER] e.g., ultrasonic TRIG/ECHO or pressure ADC GPIO
-const int PIN_FLOW_RATE_SENSOR = -1;         // [PLACEHOLDER] e.g., Hall-effect pulse interrupt GPIO
+bool pump1On = false;
+bool pump2On = false;
+bool lastButton1Reading = HIGH;
+bool lastButton2Reading = HIGH;
+unsigned long lastButton1Change = 0;
+unsigned long lastButton2Change = 0;
 
-unsigned long lastTransmissionMs = 0;
+volatile unsigned long pulseCount = 0;
+unsigned long previousFlowTime = 0;
+unsigned long lastPrintTime = 0;
+unsigned long lastSendTime = 0;
 
-// ----------------------------------------------------------------------------
-// 3. WI-FI CONNECTION HELPERS
-// ----------------------------------------------------------------------------
-void connectToWiFi() {
-  if (WiFi.status() == WL_CONNECTED) {
+float flowRate = 0.0;
+float totalLitres = 0.0;
+float rainfallIntensity = 0.0;
+float upstreamLevel = -1.0;
+float downstreamLevel = -1.0;
+
+void IRAM_ATTR countPulse() {
+  pulseCount++;
+}
+
+float readDistance(int trigPin, int echoPin) {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(3);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  unsigned long duration = pulseIn(echoPin, HIGH, 30000);
+  if (duration == 0) {
+    return -1.0;
+  }
+  return duration * 0.0343f / 2.0f;
+}
+
+void updateButtons() {
+  unsigned long now = millis();
+  bool button1Reading = digitalRead(BUTTON1);
+  bool button2Reading = digitalRead(BUTTON2);
+
+  if (button1Reading != lastButton1Reading) {
+    lastButton1Change = now;
+  }
+  if ((now - lastButton1Change) > DEBOUNCE_MS) {
+    static bool button1StableState = HIGH;
+    if (button1Reading != button1StableState) {
+      button1StableState = button1Reading;
+      if (button1StableState == LOW) {
+        pump1On = !pump1On;
+      }
+    }
+  }
+  lastButton1Reading = button1Reading;
+
+  if (button2Reading != lastButton2Reading) {
+    lastButton2Change = now;
+  }
+  if ((now - lastButton2Change) > DEBOUNCE_MS) {
+    static bool button2StableState = HIGH;
+    if (button2Reading != button2StableState) {
+      button2StableState = button2Reading;
+      if (button2StableState == LOW) {
+        pump2On = !pump2On;
+      }
+    }
+  }
+  lastButton2Reading = button2Reading;
+}
+
+void sendToPython() {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("Wi-Fi disconnected. Data not sent.");
     return;
   }
-
-  Serial.print("[WiFi] Connecting to ");
-  Serial.println(WIFI_SSID);
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-  unsigned long startAttempt = millis();
-  while (WiFi.status() != WL_CONNECTED && (millis() - startAttempt) < 15000) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println();
-
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("[WiFi] Connected! IP Address: ");
-    Serial.println(WiFi.localIP());
-  } else {
-    Serial.println("[WiFi] Connection failed. Will retry before next transmission.");
-  }
-}
-
-// ----------------------------------------------------------------------------
-// 4. SENSOR READING & CALIBRATION ([PLACEHOLDER] IMPLEMENTATIONS)
-// ----------------------------------------------------------------------------
-// Replace each function body with your verified sensor driver & calibration curve.
-
-float readRainfallIntensityMmHr() {
-  // Testbed pump-controlled inflow representation (not an atmospheric rain gauge):
-  // - Both pumps OFF  -> 0.0 mm/hr
-  // - One pump active -> 5.0 mm/hr
-  // - Both pumps ON   -> 10.0 mm/hr
-  // [PLACEHOLDER] Replace digitalRead / state logic with your actual pump button/relay state pins
-  bool pump1On = (PIN_PUMP_1_BUTTON >= 0) ? (digitalRead(PIN_PUMP_1_BUTTON) == HIGH) : false;
-  bool pump2On = (PIN_PUMP_2_BUTTON >= 0) ? (digitalRead(PIN_PUMP_2_BUTTON) == HIGH) : false;
-
-  if (pump1On && pump2On) {
-    return 10.0f;
-  } else if (pump1On || pump2On) {
-    return 5.0f;
-  }
-  return 0.0f;
-}
-
-float readUpstreamWaterLevelCm() {
-  // [PLACEHOLDER] Read upstream level sensor (e.g., ultrasonic distance subtracted from channel depth)
-  // Return calibrated water depth in cm (valid range: 0.0 to 300.0).
-  (void)PIN_UPSTREAM_LEVEL_SENSOR;
-  return 0.0f;
-}
-
-float readDownstreamWaterLevelCm() {
-  // [PLACEHOLDER] Read downstream level sensor (e.g., ultrasonic distance subtracted from channel depth)
-  // Return calibrated water depth in cm (valid range: 0.0 to 300.0).
-  (void)PIN_DOWNSTREAM_LEVEL_SENSOR;
-  return 0.0f;
-}
-
-float readFlowRateLpm() {
-  // [PLACEHOLDER] Read flow sensor pulses over measurement window and apply K-factor calibration
-  // Return calibrated drainage flow rate in L/min (valid range: 0.0 to 500.0).
-  (void)PIN_FLOW_RATE_SENSOR;
-  return 0.0f;
-}
-
-// ----------------------------------------------------------------------------
-// 5. PAYLOAD CONSTRUCTION & HTTP POST TRANSMISSION
-// ----------------------------------------------------------------------------
-String buildJsonPayload(
-  float rainfallMmHr,
-  float upstreamCm,
-  float downstreamCm,
-  float flowRateLpm
-) {
-  String payload = "{";
-  payload += "\"rainfall_intensity\":" + String(rainfallMmHr, 2) + ",";
-  payload += "\"upstream_water_level\":" + String(upstreamCm, 2) + ",";
-  payload += "\"downstream_water_level\":" + String(downstreamCm, 2) + ",";
-  payload += "\"flow_rate\":" + String(flowRateLpm, 2) + ",";
-  payload += "\"experiment_id\":\"" + String(EXPERIMENT_ID) + "\",";
-  payload += "\"device_id\":\"" + String(DEVICE_ID) + "\",";
-  payload += "\"is_simulated\":false";
-  payload += "}";
-  return payload;
-}
-
-bool sendSensorPayload(const String& jsonPayload) {
-  if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("[HTTP] Skipped POST: Wi-Fi disconnected.");
-    return false;
+  if (upstreamLevel < 0 || downstreamLevel < 0) {
+    Serial.println("Invalid water level reading. POST skipped.");
+    return;
   }
 
   HTTPClient http;
   http.setTimeout(HTTP_TIMEOUT_MS);
-
-  if (!http.begin(API_ENDPOINT)) {
-    Serial.println("[HTTP] Failed to initialize HTTPClient.");
-    return false;
+  if (!http.begin(SERVER_URL)) {
+    Serial.println("HTTP connection initialization failed.");
+    return;
   }
 
   http.addHeader("Content-Type", "application/json");
-  int httpCode = http.POST(jsonPayload);
+  String json = "{";
+  json += "\"rainfall_intensity\":" + String(rainfallIntensity, 2) + ",";
+  json += "\"upstream_water_level\":" + String(upstreamLevel, 2) + ",";
+  json += "\"downstream_water_level\":" + String(downstreamLevel, 2) + ",";
+  json += "\"flow_rate\":" + String(flowRate, 2) + ",";
+  json += "\"experiment_id\":\"" + String(EXPERIMENT_ID) + "\",";
+  json += "\"device_id\":\"" + String(DEVICE_ID) + "\",";
+  json += "\"is_simulated\":false";
+  json += "}";
 
-  if (httpCode > 0) {
-    Serial.print("[HTTP] Response code: ");
-    Serial.println(httpCode);
-    String response = http.getString();
-    Serial.println("[HTTP] Body: " + response);
-    http.end();
-    return (httpCode >= 200 && httpCode < 300);
+  int response = http.POST(json);
+  Serial.print("FastAPI response code: ");
+  Serial.println(response);
+  if (response > 0) {
+    Serial.println(http.getString());
   } else {
-    Serial.print("[HTTP] POST failed, error: ");
-    Serial.println(http.errorToString(httpCode));
-    http.end();
-    return false;
+    Serial.print("HTTP error: ");
+    Serial.println(http.errorToString(response));
   }
+  http.end();
 }
 
-// ----------------------------------------------------------------------------
-// 6. ARDUINO SETUP & MAIN LOOP
-// ----------------------------------------------------------------------------
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  Serial.println("\n=== ESP32 Drainage Monitoring Node Starting ===");
-  Serial.println("[NOTICE] Verify [PLACEHOLDER] pins & calibration before field use.");
 
-  // [PLACEHOLDER] Initialize sensor pins (pinMode / attachInterrupt / Wire.begin) here.
-  connectToWiFi();
+  pinMode(TRIG1, OUTPUT);
+  pinMode(ECHO1, INPUT);
+  pinMode(TRIG2, OUTPUT);
+  pinMode(ECHO2, INPUT);
+  pinMode(BUTTON1, INPUT_PULLUP);
+  pinMode(BUTTON2, INPUT_PULLUP);
+  pinMode(FLOW_PIN, INPUT);
+  attachInterrupt(digitalPinToInterrupt(FLOW_PIN), countPulse, FALLING);
+
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.print("Connecting to Wi-Fi");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("\nWi-Fi connected!");
+  Serial.println(WiFi.localIP());
+
+  previousFlowTime = millis();
+  lastPrintTime = millis();
 }
 
 void loop() {
-  unsigned long now = millis();
-  if ((now - lastTransmissionMs) < TRANSMISSION_INTERVAL_MS) {
-    delay(50);
-    return;
-  }
-  lastTransmissionMs = now;
+  updateButtons();
 
-  if (WiFi.status() != WL_CONNECTED) {
-    connectToWiFi();
-    if (WiFi.status() != WL_CONNECTED) {
-      delay(WIFI_RETRY_DELAY_MS);
-      return;
+  if (pump1On && pump2On) {
+    rainfallIntensity = 10.0;
+  } else if (pump1On || pump2On) {
+    rainfallIntensity = 5.0;
+  } else {
+    rainfallIntensity = 0.0;
+  }
+
+  float distance1 = readDistance(TRIG1, ECHO1);
+  delay(60);
+  float distance2 = readDistance(TRIG2, ECHO2);
+
+  upstreamLevel = (distance1 >= 0) ? max(0.0f, JUG1_HEIGHT_CM - distance1) : -1.0f;
+  downstreamLevel = (distance2 >= 0) ? max(0.0f, JUG2_HEIGHT_CM - distance2) : -1.0f;
+
+  unsigned long currentTime = millis();
+  if (currentTime - lastPrintTime >= 1000) {
+    noInterrupts();
+    unsigned long pulses = pulseCount;
+    pulseCount = 0;
+    interrupts();
+
+    float elapsedSeconds = (currentTime - previousFlowTime) / 1000.0f;
+    float volume = pulses / PULSES_PER_LITRE;
+    if (elapsedSeconds > 0) {
+      totalLitres += volume;
+      flowRate = (volume / elapsedSeconds) * 60.0f;
     }
+    previousFlowTime = currentTime;
+    lastPrintTime = currentTime;
   }
 
-  float rainfall = readRainfallIntensityMmHr();
-  float upstream = readUpstreamWaterLevelCm();
-  float downstream = readDownstreamWaterLevelCm();
-  float flowRate = readFlowRateLpm();
-
-  String payload = buildJsonPayload(rainfall, upstream, downstream, flowRate);
-  Serial.println("[Telemetry] Sending: " + payload);
-
-  bool ok = sendSensorPayload(payload);
-  if (!ok) {
-    Serial.println("[Telemetry] Transmission failed; will retry on next interval.");
+  if (millis() - lastSendTime >= TRANSMISSION_INTERVAL_MS) {
+    lastSendTime = millis();
+    sendToPython();
   }
 }

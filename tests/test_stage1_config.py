@@ -46,8 +46,8 @@ def test_default_settings_load_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg.system_mode == "DEMONSTRATION"
     assert cfg.is_demonstration_mode is True
     assert cfg.data_source_mode == "synthetic"
-    assert cfg.critical_water_level_cm == 80.0
-    assert cfg.warning_water_level_cm == 60.0
+    assert cfg.critical_water_level_cm == 20.0
+    assert cfg.warning_water_level_cm == 15.0
     assert cfg.flood_horizon_minutes == 15
     assert cfg.blockage_levels == (0, 25, 50, 75, 100)
     assert cfg.active_dataset_path == cfg.synthetic_dataset_path
@@ -79,7 +79,7 @@ def test_invalid_configuration_raises_value_error(
         load_settings(env_file=PROJECT_ROOT / ".env.nonexistent")
 
     monkeypatch.setenv("SYSTEM_MODE", "DEMONSTRATION")
-    monkeypatch.setenv("WARNING_WATER_LEVEL_CM", "90.0")
-    monkeypatch.setenv("CRITICAL_WATER_LEVEL_CM", "80.0")
+    monkeypatch.setenv("WARNING_WATER_LEVEL_CM", "25.0")
+    monkeypatch.setenv("CRITICAL_WATER_LEVEL_CM", "20.0")
     with pytest.raises(ValueError, match="WARNING_WATER_LEVEL_CM"):
         load_settings(env_file=PROJECT_ROOT / ".env.nonexistent")
