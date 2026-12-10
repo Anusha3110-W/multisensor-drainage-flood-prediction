@@ -43,6 +43,7 @@ def test_synthetic_generator_creates_explicitly_simulated_dataset(tmp_path: Path
     assert meta["is_simulated"] is True
 
     assert set(df["drainage_condition"].unique()) == set(DRAINAGE_CLASSES)
+    assert set(df["rainfall_intensity"].unique()).issubset({0.0, 5.0, 10.0})
     for lvl in (0.0, 25.0, 50.0, 75.0, 100.0):
         assert (df["blockage_percentage"] == lvl).any(), f"Missing blockage level {lvl}%"
 

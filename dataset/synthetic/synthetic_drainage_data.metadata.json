@@ -1,8 +1,9 @@
 {
   "is_simulated": true,
   "data_source": "SIMULATED_DATA_NOT_REAL",
+  "rainfall_scale_note": "Pump-controlled inflow levels: 0.0 (none), 5.0 (1 pump), 10.0 (2 pumps) mm/hr.",
   "warning": "Synthetic dataset generated for software testing and demonstration ONLY. Do NOT represent as real experimental sensor data or hardware validation.",
-  "generated_at_utc": "2026-12-07T10:28:51.714072+00:00",
+  "generated_at_utc": "2026-12-10T14:13:12.617469+00:00",
   "csv_path": "D:\\ACADS\\SEM-3 EDI\\multisensor-drainage-flood-prediction\\dataset\\synthetic\\synthetic_drainage_data.csv",
   "num_rows": 4320,
   "num_experiments": 24,

@@ -37,26 +37,26 @@ def _configure_logging(log_level: str) -> None:
 
 
 def _preset_simulated_values(req: SimulateRequest) -> Dict[str, float]:
-    """Build realistic preset sensor inputs when explicit simulation values are omitted."""
+    """Build realistic preset sensor inputs matching pump-controlled 0/5/10 mm/hr scale."""
     scenario = req.scenario or "NORMAL"
     if scenario == "NORMAL":
         return {
-            "rainfall_intensity": 6.0,
-            "upstream_water_level": 22.0,
-            "downstream_water_level": 18.5,
-            "flow_rate": 58.0,
+            "rainfall_intensity": 5.0,
+            "upstream_water_level": 24.0,
+            "downstream_water_level": 19.5,
+            "flow_rate": 85.0,
         }
     if scenario == "RAINFALL_INDUCED":
         return {
-            "rainfall_intensity": 115.0,
-            "upstream_water_level": 64.0,
-            "downstream_water_level": 55.0,
-            "flow_rate": 215.0,
+            "rainfall_intensity": 10.0,
+            "upstream_water_level": 68.0,
+            "downstream_water_level": 56.0,
+            "flow_rate": 225.0,
         }
     # BLOCKAGE_INDUCED preset scaled by requested blockage_level
     factor = max(0.05, 1.0 - (req.blockage_level / 100.0))
     return {
-        "rainfall_intensity": 42.0,
+        "rainfall_intensity": 10.0 if req.blockage_level >= 75 else 5.0,
         "upstream_water_level": round(38.0 + 0.52 * req.blockage_level, 2),
         "downstream_water_level": round(max(5.0, 16.0 * factor), 2),
         "flow_rate": round(max(1.5, 95.0 * factor), 2),

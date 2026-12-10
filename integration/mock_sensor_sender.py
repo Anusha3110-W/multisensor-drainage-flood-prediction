@@ -58,19 +58,19 @@ def generate_mock_stream_payloads(
             step_blockage = float(blockage_level) if step_mode == "BLOCKAGE_INDUCED" else 0.0
 
         if step_mode == "NORMAL":
-            rain = float(np.clip(6.0 + rng.normal(0.0, 1.5), 0.0, 290.0))
-            target_up = 20.0 + 0.3 * rain
-            target_down = target_up - 3.5
+            rain = 5.0 if idx % 2 == 0 else 0.0
+            target_up = 20.0 + 2.2 * rain
+            target_down = target_up - 4.0
             upstream += (target_up - upstream) * 0.35
             downstream += (target_down - downstream) * 0.35
-            flow = float(np.clip(45.0 + 1.2 * upstream + rng.normal(0.0, 2.0), 0.0, 490.0))
+            flow = float(np.clip(35.0 + 1.8 * upstream + 5.0 * rain + rng.normal(0.0, 2.0), 0.0, 490.0))
         elif step_mode == "RAINFALL_INDUCED":
-            rain = float(np.clip(110.0 + rng.normal(0.0, 8.0), 0.0, 290.0))
-            upstream = float(np.clip(upstream + 4.2, 10.0, 88.0))
-            downstream = float(np.clip(upstream - 9.0 + rng.normal(0.0, 0.8), 5.0, 78.0))
-            flow = float(np.clip(140.0 + 1.5 * upstream + rng.normal(0.0, 4.0), 0.0, 490.0))
+            rain = 10.0
+            upstream = float(np.clip(upstream + 4.8, 10.0, 88.0))
+            downstream = float(np.clip(upstream - 10.0 + rng.normal(0.0, 0.8), 5.0, 78.0))
+            flow = float(np.clip(145.0 + 1.6 * upstream + rng.normal(0.0, 4.0), 0.0, 490.0))
         elif step_mode == "BLOCKAGE_INDUCED":
-            rain = float(np.clip(38.0 + rng.normal(0.0, 4.0), 0.0, 290.0))
+            rain = 10.0 if step_blockage >= 75.0 else 5.0
             capacity = max(0.03, 1.0 - (step_blockage / 100.0))
             upstream = float(np.clip(upstream + (5.5 * (1.0 - capacity * 0.5)), 15.0, 115.0))
             downstream = float(np.clip(downstream + (12.0 * capacity - downstream) * 0.35, 4.0, 40.0))

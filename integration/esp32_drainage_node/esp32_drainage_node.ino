@@ -48,7 +48,8 @@ const int HTTP_TIMEOUT_MS = 5000;
 // 2. SENSOR PIN DEFINITIONS ([PLACEHOLDER] — NOT FINALIZED)
 // ----------------------------------------------------------------------------
 // [PLACEHOLDER] Assign actual ESP32 GPIO pins once sensor models and wiring are finalized
-const int PIN_RAINFALL_SENSOR = -1;          // [PLACEHOLDER] e.g., ADC / tipping-bucket interrupt GPIO
+const int PIN_PUMP_1_BUTTON = -1;            // [PLACEHOLDER] Digital input pin reading Pump 1 active state
+const int PIN_PUMP_2_BUTTON = -1;            // [PLACEHOLDER] Digital input pin reading Pump 2 active state
 const int PIN_UPSTREAM_LEVEL_SENSOR = -1;    // [PLACEHOLDER] e.g., ultrasonic TRIG/ECHO or pressure ADC GPIO
 const int PIN_DOWNSTREAM_LEVEL_SENSOR = -1;  // [PLACEHOLDER] e.g., ultrasonic TRIG/ECHO or pressure ADC GPIO
 const int PIN_FLOW_RATE_SENSOR = -1;         // [PLACEHOLDER] e.g., Hall-effect pulse interrupt GPIO
@@ -89,9 +90,19 @@ void connectToWiFi() {
 // Replace each function body with your verified sensor driver & calibration curve.
 
 float readRainfallIntensityMmHr() {
-  // [PLACEHOLDER] Read rainfall sensor (e.g., tipping bucket pulses or rain gauge analog voltage)
-  // Return calibrated rainfall intensity in mm/hr (valid range: 0.0 to 300.0).
-  (void)PIN_RAINFALL_SENSOR;
+  // Testbed pump-controlled inflow representation (not an atmospheric rain gauge):
+  // - Both pumps OFF  -> 0.0 mm/hr
+  // - One pump active -> 5.0 mm/hr
+  // - Both pumps ON   -> 10.0 mm/hr
+  // [PLACEHOLDER] Replace digitalRead / state logic with your actual pump button/relay state pins
+  bool pump1On = (PIN_PUMP_1_BUTTON >= 0) ? (digitalRead(PIN_PUMP_1_BUTTON) == HIGH) : false;
+  bool pump2On = (PIN_PUMP_2_BUTTON >= 0) ? (digitalRead(PIN_PUMP_2_BUTTON) == HIGH) : false;
+
+  if (pump1On && pump2On) {
+    return 10.0f;
+  } else if (pump1On || pump2On) {
+    return 5.0f;
+  }
   return 0.0f;
 }
 
