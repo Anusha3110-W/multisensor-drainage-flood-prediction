@@ -276,15 +276,14 @@
       const health = await healthRes.json();
       updateHealthChips(health);
 
-      const [latestRes, historyRes] = await Promise.all([
-        fetch("/api/latest"),
-        fetch("/api/history?limit=40"),
-      ]);
-
+      const historyRes = await fetch("/api/history?limit=40");
       let latest = null;
-      if (latestRes.ok) {
-        latest = await latestRes.json();
-        updateLatestCards(latest);
+      if ((health.total_records_stored || 0) > 0) {
+        const latestRes = await fetch("/api/latest");
+        if (latestRes.ok) {
+          latest = await latestRes.json();
+          updateLatestCards(latest);
+        }
       }
       updateModeBanner(health, latest);
 
